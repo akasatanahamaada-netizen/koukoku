@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>×を押させろ！ウザ広告バスター</title>
+<meta name="claude:search" content="ウザい広告の本物の閉じるボタンを見抜いて押す、45秒のスコアアタックゲーム。偽の×、次へボタン、逃げる×などの罠があり、コンボとスピードで得点が伸びる。広告はすべて架空。">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1c1d29;color:#fff;font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;display:flex;justify-content:center;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;touch-action:manipulation}
+#app{width:100%;max-width:430px;height:100vh;height:100dvh;min-height:540px;display:flex;flex-direction:column;padding:8px;gap:6px}
+#hud{display:grid;grid-template-columns:1fr 1fr 1fr auto auto;gap:6px;text-align:center;align-items:center}
+#hud div{background:#2b2d40;border-radius:8px;padding:3px}
+#hud small{display:block;font-size:10px;color:#aab}
+#hud b{font-size:20px;font-variant-numeric:tabular-nums}
+#mute,#reset{font-size:12px;background:#2b2d40;border-radius:8px;padding:8px;height:100%}
+#bar{height:6px;background:#2b2d40;border-radius:3px;overflow:hidden}
+#bar i{display:block;height:100%;width:100%;background:#4ade80}
+#stage{flex:1;position:relative;overflow:hidden;border-radius:14px;background:#e9e9ee;color:#222;min-height:0}
+#msg{height:22px;text-align:center;font-size:13px;font-weight:700;color:#ffd84d}
+.ad,.gone{position:absolute;inset:14px 10px;border-radius:12px;box-shadow:0 8px 30px #0006;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:44px 18px;gap:12px;overflow:hidden;animation:pop .09s ease-out}
+.gone{pointer-events:none;z-index:10;animation:out .16s ease-in forwards}
+@keyframes out{to{transform:translateX(115%) rotate(9deg)}}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+.ad h2{font-size:26px;line-height:1.35}
+.ad p{font-size:14px;line-height:1.6}
+.big{font-size:60px;line-height:1.1}
+.cta{background:#ff3d3d;color:#fff;font-weight:800;font-size:18px;border-radius:40px;padding:13px 30px;box-shadow:0 4px 0 #0004;animation:beat .8s infinite alternate}
+@keyframes beat{to{transform:scale(1.07)}}
+.abs{position:absolute}
+.tr{top:8px;right:8px}.tl{top:8px;left:8px}.br{bottom:8px;right:10px}.bl{bottom:8px;left:10px}
+.x{width:36px;height:36px;border-radius:50%;background:#000a;color:#fff;font-size:22px;line-height:36px}
+.link{font-size:12px;text-decoration:underline;padding:7px;opacity:.75}
+.tag{font-size:10px;border:1px solid currentColor;border-radius:3px;padding:0 4px;opacity:.7}
+.finger{position:absolute;left:50%;top:100%;margin-left:-26px;font-size:52px;pointer-events:none;animation:point .45s infinite alternate}
+@keyframes point{to{transform:translateY(16px)}}
+@keyframes load{from{width:0}to{width:100%}}
+.sheet{left:0;right:0;bottom:0;top:24px;background:#fff;color:#222;border-radius:16px 16px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;animation:up .15s ease-out}
+@keyframes up{from{transform:translateY(100%)}}
+#flash{position:absolute;inset:0;pointer-events:none;z-index:20;display:flex;align-items:flex-start;padding-top:64px;justify-content:center;font-size:34px;font-weight:900;opacity:0;text-shadow:0 2px 6px #000}
+#flash.on{animation:fl .4s}
+@keyframes fl{0%,60%{opacity:1}100%{opacity:0}}
+.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+.screen{position:absolute;inset:0;z-index:30;background:#1c1d29;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;padding:20px;text-align:center;overflow:auto}
+.screen>:first-child{margin-top:auto}.screen>:last-child{margin-bottom:auto}
+.screen input{font:inherit;font-size:18px;text-align:center;padding:10px 14px;border-radius:12px;border:2px solid #4ade80;background:#2b2d40;color:#fff;width:80%;max-width:260px;user-select:text;-webkit-user-select:text}
+.rk{width:100%;max-width:330px}.rk .row{display:grid;grid-template-columns:34px 1fr auto;gap:6px;padding:5px 9px;background:#2b2d40;border-radius:7px;margin-top:3px;text-align:left;font-size:14px;align-items:center}
+.rk .row.me{background:#2f6a47;outline:2px solid #4ade80}.rk .row b{font-variant-numeric:tabular-nums;color:#ffd84d}.rk .row span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.screen h1{font-size:30px;line-height:1.35}
+.screen p{font-size:14px;line-height:1.8;color:#ccd}
+.start{background:#4ade80;color:#10261a;font-weight:900;font-size:20px;border-radius:40px;padding:14px 46px}
+.score{font-size:58px;font-weight:900;color:#ffd84d}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div><small>残り時間</small><b id="time">45.0</b></div>
+    <div><small>スコア</small><b id="score">0</b></div>
+    <div><small>コンボ</small><b id="combo">0</b></div>
+    <button id="mute">音 ON</button>
+    <button id="reset">リセット</button>
+  </div>
+  <div id="bar"><i></i></div>
+  <div id="stage"><div id="flash" aria-live="polite"></div></div>
+  <div id="msg"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s), stage=$('#stage'), flash=$('#flash');
+const LIMIT=45;
+const COMBO_TIME={10:1,15:2,30:3};
+let raf=0,score,combo,maxCombo,closed,miss,endAt,playing=false,adStart,lockUntil=0,queue=[],cur,timers=[],lastType=-1,sound=true,ac,best=0;
+try{best=+localStorage.getItem('adbuster-best')||0}catch(e){}
+
+function beep(f,d=.08,type='square',delay=0){
+  if(!sound)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;
+    o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);
+  }catch(e){}
+}
+$('#mute').onclick=()=>{sound=!sound;$('#mute').textContent=sound?'音 ON':'音 OFF'};
+
+function show(text,color){flash.textContent=text;flash.style.color=color;flash.classList.remove('on');void flash.offsetWidth;flash.classList.add('on')}
+function later(fn,ms){timers.push(setTimeout(fn,ms))}
+function every(fn,ms){timers.push(setInterval(fn,ms))}
+function clearTimers(){timers.forEach(t=>{clearTimeout(t);clearInterval(t)});timers=[]}
+
+/* 閉じるボタンの見た目と位置を毎回変える（同じ広告の直前の形は避ける） */
+const X_STYLES=[
+  ['×','width:36px;height:36px;border-radius:50%;background:#000a;color:#fff;font-size:22px'],
+  ['✕','width:28px;height:28px;border-radius:50%;background:#fff;color:#222;border:2px solid #222;font-size:13px;font-weight:900'],
+  ['×','width:30px;height:30px;font-size:22px;font-weight:300;opacity:.6'],
+  ['✕','width:30px;height:30px;border-radius:5px;background:#777c;color:#fff;font-size:15px'],
+  ['close','width:54px;height:54px;border-radius:50%;background:#333d;color:#fff;font-size:14px'],
+  ['閉じる ×','padding:5px 10px;border-radius:20px;background:#fffd;color:#333;font-size:12px;border:1px solid #999'],
+];
+const lastPick={};
+const rand=n=>Math.floor(Math.random()*n);
+function pick(key,n){let i=rand(n);if(i===lastPick[key])i=(i+1)%n;return lastPick[key]=i}
+function vary(parent,e){
+  const all=['tr','tl','br','bl'], now=all.find(c=>e.classList.contains(c));
+  if(!now)return;
+  const free=(parent._corners||all).filter(c=>![...parent.children].some(o=>o!==e&&o.classList.contains(c)));
+  const key=stage.querySelector('.ad').dataset.type;
+  if(free.length)e.classList.replace(now,free[pick(key+'c',free.length)]);
+  if(/^[×✕]$/.test(e.textContent)){
+    const [label,css]=X_STYLES[pick(key+'s',X_STYLES.length)];
+    e.className=e.className.replace(/\bx\b/,'').trim();
+    e.textContent=label;e.style.cssText=css;
+  }else{
+    const words=['close','閉じる','× とじる','Close ×'];
+    if(e.textContent==='close'||e.textContent==='閉じる')e.textContent=words[pick(key+'w',words.length)];
+  }
+}
+
+/* 要素生成。kind: ok=閉じる / trap=罠 / step=次の段階へ */
+function el(parent,tag,cls,html,kind,fn,css){
+  const e=document.createElement(tag);
+  if(cls)e.className=cls;
+  if(html!=null)e.innerHTML=html;
+  if(css)e.style.cssText=css;
+  if(kind){
+    e._k=kind;
+    e.addEventListener('click',ev=>{
+      ev.stopPropagation();
+      if(!playing||performance.now()<lockUntil)return;
+      if(kind==='ok')success();
+      else if(kind==='trap'){penalty();fn&&fn(e)}
+      else{beep(500,.05);fn&&fn(e)}
+    });
+  }
+  parent.appendChild(e);
+  if(kind==='ok')vary(parent,e);
+  return e;
+}
+const btn=(p,cls,html,kind,fn,css)=>el(p,'button',cls,html,kind,fn,css);
+const txt=(p,tag,html,cls,css)=>el(p,tag,cls,html,null,null,css);
+function wipe(a){a.innerHTML=''}
+/* 広告本体を押しても罠 */
+function trapBody(a){a._k='trap';a.onclick=e=>{if(e.target===a&&playing&&performance.now()>lockUntil)penalty('広告をタップした！')}}
+
+function closeBubble(pos,hint){return {pt:200,hint,make(a){
+  a.style.cssText='display:block;padding:0;background:#77706f';
+  const n=txt(a,'div','サイト名が変わりました','','background:#eee;padding:16px 10px;font-size:12px;text-align:left');
+  btn(n,'abs','✕','trap',null,'top:8px;right:8px;font-size:18px;padding:6px;color:#444');
+  const c=txt(a,'div','','abs','left:0;right:0;top:76px;bottom:76px;background:#fff;border-radius:16px;overflow:hidden');
+  btn(c,'','詳しくはこちら　❯','trap',null,'display:block;width:100%;background:#333;color:#fff;text-align:right;padding:16px;font-weight:700');
+  btn(c,'','📺 <b style="font-size:22px">テレビ大感謝祭</b><br>50V型が <b style="font-size:26px;color:#d00">52,800円</b>','trap',null,'display:block;width:90%;margin:10px auto;padding:14px;background:#ffe45c;line-height:2');
+  txt(c,'h2','大画面の没入感','','margin-top:14px;font-size:21px');
+  txt(c,'p','でんきの架空堂');
+  txt(c,'span','広告 ⓘ','abs br','font-size:11px;color:#777');
+  btn(a,'abs',['close','✕','閉じる'][rand(3)],'ok',null,pos+';width:62px;height:62px;border-radius:50%;background:#333d;color:#fff;font-size:15px');
+}}}
+
+const ADS=[
+/* 0 基本 */
+{pt:100,hint:'まずは小手調べ',make(a){
+  a.style.background='linear-gradient(160deg,#fff3b0,#ffb347)';
+  txt(a,'div','🍔','big');txt(a,'h2','ばくだんバーガー<br>本日半額！');
+  btn(a,'cta','今すぐ注文','trap');btn(a,'x abs tr','×','ok');
+}},
+/* 1 右上の×が罠 */
+{pt:150,hint:'その×、本物？',make(a){
+  a.style.background='linear-gradient(160deg,#6a11cb,#2575fc)';a.style.color='#fff';
+  txt(a,'div','💎','big');txt(a,'h2','ログインするだけで<br>ダイヤ10000個！？');
+  btn(a,'cta','無料で受け取る','trap');
+  btn(a,'x abs tr','×','trap',null,'width:44px;height:44px;line-height:44px;font-size:30px');
+  btn(a,'link abs br','close','ok');
+}},
+/* 2 次へ→×が出る */
+{pt:200,hint:'閉じる場所はどこ？',make(a){
+  a.style.background='#e6fff2';
+  const p1=()=>{wipe(a);txt(a,'div','🥬','big');txt(a,'h2','毎朝の青汁で<br>人生が変わった');txt(a,'p','※個人の感想です（架空）');
+    btn(a,'cta','詳しく見る','trap');btn(a,'link abs br','次へ ›','step',p3)};
+  const p3=()=>{wipe(a);txt(a,'h2','ご覧いただき<br>ありがとうございました');
+    btn(a,'cta','定期購入を始める','trap');btn(a,'x abs tl','×','ok')};
+  p1();
+}},
+/* 3 カウントダウン */
+{pt:150,hint:'あわてるな',make(a){
+  a.style.background='#111';a.style.color='#fff';
+  txt(a,'div','🐉','big');txt(a,'h2','放置してるだけで<br>レベル9999');
+  btn(a,'cta','インストール','trap');
+  btn(a,'abs tr','スキップ ≫','trap',null,'background:#fff;color:#000;border-radius:6px;padding:8px 12px;font-weight:700;font-size:13px');
+  const c=txt(a,'div','3','abs bl','font-size:13px;padding:8px');let n=3;
+  every(()=>{n--;if(n>0)c.textContent=n;else if(n===0){c.remove();btn(a,'x abs bl','×','ok')}},300);
+}},
+/* 4 引き止め確認 */
+{pt:200,hint:'日本語をよく読め',make(a){
+  a.style.background='#fff';
+  const p1=()=>{wipe(a);txt(a,'div','🎁','big');txt(a,'h2','あなた限定<br>クーポンが届いています');
+    btn(a,'cta','受け取る','trap');btn(a,'x abs tr','×','step',p2)};
+  const p2=()=>{wipe(a);txt(a,'h2','本当に閉じるのを<br>やめませんか？');txt(a,'p','閉じると、このおトクは二度と表示されません（たぶん）');
+    btn(a,'cta','はい（やめます）','trap');
+    btn(a,'link','いいえ（やめません）','ok')};
+  p1();
+}},
+/* 5 逃げる× */
+{pt:200,hint:'追いかけろ',make(a){
+  a.style.background='linear-gradient(#ffe0f0,#ffc1dc)';
+  txt(a,'div','💘','big');txt(a,'h2','近所のネコが<br>あなたを待っています');
+  btn(a,'cta','会いに行く','trap');
+  const spots=[['8px','calc(100% - 44px)'],['8px','8px'],['calc(100% - 44px)','8px'],['calc(100% - 44px)','calc(100% - 44px)']];
+  spots.sort(()=>Math.random()-.5);
+  let i=0;
+  const x=btn(a,'x abs','×','step',()=>{
+    i++;[x.style.top,x.style.left]=spots[i];
+    if(i===2){const real=btn(a,'x abs','×','ok',null,`top:${spots[2][0]};left:${spots[2][1]}`);x.replaceWith(real)}
+  },`top:${spots[0][0]};left:${spots[0][1]};transition:.07s`);
+}},
+/* 6 ×だらけ */
+{pt:250,hint:'本物は「広告」表示のそば',make(a){
+  a.style.background='#fffbe6';
+  txt(a,'div','🎰','big');txt(a,'h2','×を押して<br>運だめし！');
+  const pos=[[8,8],[8,78],[34,38],[66,12],[66,72],[84,42]];
+  const real=Math.floor(Math.random()*pos.length);
+  pos.forEach(([t,l],i)=>{
+    const css=`top:${t}%;left:${l}%`;
+    if(i===real){
+      const w=txt(a,'div','','abs',css+';display:flex;align-items:center;gap:3px');
+      txt(w,'span','広告','tag');btn(w,'x','×','ok');
+    }else btn(a,'x abs','×','trap',null,css);
+  });
+}},
+/* 7 チェックボックス */
+{pt:250,hint:'チェックを確認',make(a){
+  a.style.background='#eef4ff';
+  txt(a,'div','📮','big');txt(a,'h2','メルマガ登録で<br>幸せになろう');
+  const lab=txt(a,'label','','','font-size:14px;display:flex;gap:8px;align-items:center;padding:8px');
+  const cb=txt(lab,'input','','','width:22px;height:22px');cb.type='checkbox';cb.checked=true;cb._k='check';
+  txt(lab,'span','毎日30通のメールを受け取る');
+  btn(a,'cta','登録する','trap');
+  btn(a,'link abs br','閉じる','step',()=>{if(cb.checked){penalty('チェックが付いたまま！')}else success()});
+}},
+/* 8 偽の警告 */
+{pt:200,hint:'警告も広告だ',make(a){
+  a.style.background='#b00020';a.style.color='#fff';
+  txt(a,'div','⚠️','big');txt(a,'h2','ウイルスを<br>128個検出！！');txt(a,'p','※ゲーム内の架空の広告です');
+  btn(a,'cta','今すぐ駆除する','trap',null,'background:#fff;color:#b00020');
+  btn(a,'cta','キャンセル','trap',null,'background:#555');
+  btn(a,'abs tr','✖','trap',null,'font-size:26px;padding:4px 10px');
+  btn(a,'abs bl','この広告を閉じる','ok',null,'font-size:11px;color:#e58090;padding:8px');
+}},
+/* 9 スクロール */
+{pt:250,hint:'下まで読んで',make(a){
+  a.style.cssText='background:#fff;display:block;overflow-y:auto;text-align:left;padding:20px';
+  txt(a,'h2','【衝撃】靴下を裏返すだけで…');
+  for(const s of ['その方法を知った主婦は言葉を失った。','専門家も首をかしげる事態に。','気になる続きは、このあとすぐ。','……と言いつつ、まだ引っぱります。','本当にもうすぐです。','結論：靴下は裏返ります。']){
+    txt(a,'p',s,'','margin:26px 0');
+    btn(a,'cta','続きを読む','trap',null,'display:block;margin:auto');
+  }
+  btn(a,'link','広告を閉じる','ok',null,'display:block;margin:30px 0 0 auto');
+}},
+/* 10 偽の動画 */
+{pt:200,hint:'再生ボタンに注意',make(a){
+  a.style.background='#222';a.style.color='#fff';
+  txt(a,'h2','この後、まさかの展開');
+  btn(a,'','▶','trap',null,'width:100%;height:170px;background:#000;font-size:60px');
+  btn(a,'cta','広告を閉じる ×','trap');
+  txt(a,'p','動画広告を終了するには<br>下の小さな文字から');
+  btn(a,'link abs bl','終了する','ok',null,'font-size:11px;opacity:.55');
+}},
+/* 11 同意バナー */
+{pt:250,hint:'同意してはいけない',make(a){
+  a.style.background='#f4f1ea';
+  const p1=()=>{wipe(a);txt(a,'div','🍪','big');txt(a,'h2','クッキーを<br>食べさせてください');
+    btn(a,'cta','すべて同意する','trap',null,'width:100%');btn(a,'link','詳細設定','step',p2)};
+  const p2=()=>{wipe(a);txt(a,'h2','詳細設定');txt(a,'p','パートナー企業 842社と共有します');
+    btn(a,'cta','同意して閉じる','trap',null,'width:100%');btn(a,'link','すべて拒否して閉じる','ok')};
+  p1();
+}},
+/* 12 |▶ を押さないと進まない */
+{pt:250,hint:'待っても終わらない',make(a){
+  a.style.background='#0d1b2a';a.style.color='#fff';
+  let n=1;
+  const page=()=>{
+    wipe(a);
+    txt(a,'div',['🧴','😲'][n-1],'big');
+    txt(a,'h2',['毛穴の悩み、<br>ありませんか？','30秒後、<br>衝撃の結果が…'][n-1]);
+    txt(a,'p',n+' / 2');
+    btn(a,'cta','▶ 続きを見る','trap');
+    btn(a,'abs br','|▶','step',()=>{n++;n<=2?page():end()},'font-size:18px;font-weight:700;border:1px solid #fff8;border-radius:6px;padding:7px 12px');
+  };
+  const end=()=>{wipe(a);txt(a,'h2','ご視聴<br>ありがとうございました');btn(a,'cta','もう一度見る','trap');btn(a,'x abs tr','×','ok')};
+  page();
+}},
+/* 13 ×に見えるロゴ */
+{pt:250,hint:'それはデザインかも',make(a){
+  a.style.background='linear-gradient(160deg,#d9f4ff,#9ed8f0)';
+  /* ロゴ「RELA×」の×が、右上の閉じるボタンそっくりの位置にある */
+  const logo=txt(a,'div','','abs tr','display:flex;align-items:center;gap:4px;font-weight:900;font-size:30px;letter-spacing:3px;color:#000a');
+  txt(logo,'span','RELA');
+  btn(logo,'x','×','trap',e=>show('それはロゴ！ −2秒','#ff3d3d'),'cursor:default').tabIndex=-1;
+  txt(a,'div','🛏️','big');txt(a,'h2','眠りの質を<br>あきらめない枕');txt(a,'p','快眠ブランド RELA×（架空）');
+  btn(a,'cta','詳しく見る','trap');
+  btn(a,'abs tl','×','ok',null,'font-size:18px;font-weight:300;width:32px;height:32px;color:#356');
+}},
+/* 14 ミニゲームをクリアしないと×が出ない */
+{pt:300,hint:'遊ばないと帰れない',make(a){
+  a.style.background='linear-gradient(#bfe9ff,#fff)';
+  txt(a,'h2','風船を3つ割れ！');
+  const area=txt(a,'div','','','position:relative;width:100%;height:210px');
+  let left=3;
+  const count=txt(a,'p','あと 3 個');
+  [[5,8],[45,60],[62,18]].forEach(([t,l])=>{
+    btn(area,'abs','🎈','step',e=>{
+      e.remove();left--;count.textContent='あと '+left+' 個';
+      if(left===0){
+        wipe(a);txt(a,'div','🏆','big');txt(a,'h2','クリア！<br>続きはアプリで');
+        btn(a,'cta','インストール','trap');btn(a,'x abs tr','×','ok');
+      }
+    },`top:${t}%;left:${l}%;font-size:52px;line-height:1.1`);
+  });
+  btn(a,'cta','本編をプレイ','trap');
+}},
+/* 15 人さし指の誘導は罠 */
+{pt:200,hint:'指を信じるな',make(a){
+  a.style.background='linear-gradient(160deg,#fff0c2,#ffd1d1)';
+  txt(a,'div','📱','big');txt(a,'h2','スマホが10倍<br>速くなる（らしい）');
+  const w=txt(a,'div','','','position:relative;margin-bottom:70px');
+  btn(w,'cta','× ここを押して閉じる','trap');
+  txt(w,'div','👆','finger');
+  btn(a,'link abs bl','閉じる','ok',null,'font-size:11px');
+}},
+/* 16 バー → Skip to App Store → ストアを閉じる → × */
+{pt:300,hint:'一度、寄り道が必要',make(a){
+  a.style.background='#000';a.style.color='#fff';
+  txt(a,'div','','abs','top:0;left:0;height:7px;background:#1e90ff;animation:load 3s linear forwards');
+  txt(a,'div','🏰','big');txt(a,'h2','王国を救えるのは<br>あなただけ');txt(a,'p','架空のゲーム広告');
+  const skip=btn(a,'abs tr','Skip to App Store ≫','step',()=>{
+    skip.remove();
+    const st=txt(a,'div','','abs sheet');
+    btn(st,'abs tl','✕ 閉じる','step',()=>{st.remove();btn(a,'x abs tr','×','ok')},'color:#0a66ff;font-size:14px;padding:8px');
+    txt(st,'div','🏰','big');txt(st,'h2','キングダム物語');txt(st,'p','アプリストア（架空）<br>★★★★★ 4.9');
+    btn(st,'cta','入手','trap',null,'background:#0a66ff');
+  },'top:18px;background:#fff3;border-radius:20px;padding:8px 12px;font-size:12px');
+}},
+/* 17 左下にだけ×がある全面広告 */
+{pt:200,hint:'余白もよく見て',make(a){
+  a._corners=['bl','br'];
+  a.style.cssText='display:block;padding:0;background:#fff';
+  txt(a,'div','広告 ⓘ<br><small>やさい定期便まるまる（架空）</small>','','background:#333;color:#fff;padding:10px;font-size:14px;font-weight:700');
+  btn(a,'','🥕🥬🍅<br>「今日の夕飯どうしよう」に<br><b style="font-size:24px;color:#e8551f">クーポン1,000円分</b>','trap',null,'display:block;width:100%;background:#fdf3c4;padding:22px 8px;line-height:1.9');
+  txt(a,'h2','時短ごはんをお届け','','margin:16px 0 8px;font-size:21px');
+  txt(a,'p','忙しい毎日に、おためし3週間…');
+  btn(a,'','詳しくはこちら','trap',null,'display:block;width:100%;margin-top:14px;padding:14px;font-weight:700;border-block:1px solid #222;box-shadow:0 6px 4px -2px #0004');
+  btn(a,'abs bl','✕','ok',null,'font-size:24px;color:#555;padding:6px 10px');
+}},
+/* 18・19 丸い「close」がカードの外にある */
+closeBubble('top:8px;left:calc(50% - 31px)','close はどこ？'),
+closeBubble('bottom:8px;right:8px','枠の外も見て'),
+/* 20 バナーの左端の大きな× */
+{pt:150,hint:'下の帯に注目',make(a){
+  a.style.cssText='display:block;padding:16px;background:#fff;text-align:left';
+  txt(a,'h2','フリー素材の紹介ページ','','font-size:18px');
+  for(let i=0;i<4;i++)txt(a,'div','','','height:12px;background:#e4e4e8;margin-top:22px;width:'+(95-i*12)+'%');
+  btn(a,'cta','ダウンロード','trap',null,'display:block;margin:44px auto');
+  const w=txt(a,'div','','abs','left:0;right:0;bottom:0;display:flex;align-items:center;background:#fff;box-shadow:0 -2px 8px #0003');
+  if(rand(2))w.style.flexDirection='row-reverse';
+  btn(w,'','✕','ok',null,'font-size:34px;font-weight:900;padding:0 6px;color:#000');
+  btn(w,'','🧝‍♀️ <b>会計士ミナト</b><br>簿記の知識で異世界を救う!?','trap',null,'flex:1;font-size:13px;padding:12px 4px;color:#fff;background:linear-gradient(90deg,#2d7dd2,#5bc0eb);border:3px solid #c9a227');
+}},
+/* 21 動画広告。×は枠の外 */
+{pt:250,hint:'Skip が正解とは限らない',make(a){
+  a.style.cssText='display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:10px;background:#f1f1f3';
+  const vx=btn(a,'','✕','ok',null,'align-self:flex-end;width:26px;height:26px;border:2px solid #333;border-radius:50%;background:#fff;font-size:13px;font-weight:900;color:#222;margin-bottom:8px');
+  const v=txt(a,'div','','','position:relative;height:260px;background:#000;color:#fff;border-bottom:4px solid #f2c200');
+  if(rand(2))vx.style.alignSelf='flex-start';
+  if(rand(2)){vx.style.margin='8px 0 0';a.appendChild(vx)}
+  txt(v,'div','<b style="color:#ffe14d">そこにあったのは――</b><br><span class="big">😱📦</span>','','padding-top:70px;line-height:2');
+  btn(v,'abs tr','もっと見る','trap',null,'border:1px solid #fff;border-radius:6px;padding:7px 18px;font-weight:700;background:#0008');
+  btn(v,'abs','Skip Ad ▶|','trap',null,'right:0;bottom:44px;padding:11px 16px;background:#000c;border:1px solid #fff5;font-size:17px');
+  btn(v,'abs bl','⏸　🔊','trap');
+  btn(v,'abs br','？','trap',null,'border:1px solid #fff;border-radius:50%;width:22px;height:22px;font-size:12px');
+}},
+/* 22 青い丸が×になると見せかけて Skip to App Store。本物の×は反対側 */
+{pt:250,hint:'反対側を見て',make(a){
+  a.style.background='linear-gradient(#2b1055,#7597de)';a.style.color='#fff';
+  txt(a,'div','🚀','big');txt(a,'h2','宇宙を開拓せよ');txt(a,'p','架空のゲーム広告');
+  a._corners=['tl','bl'];
+  const ring=txt(a,'div','','abs tr','width:36px;height:36px;border-radius:50%');
+  let n=0;
+  const draw=()=>ring.style.background=`radial-gradient(#0009 56%,transparent 59%),conic-gradient(#1e90ff ${n*18}deg,#fff4 0)`;
+  draw();
+  every(()=>{
+    if(n>=20)return;
+    n++;draw();
+    if(n===20){
+      ring.remove();
+      btn(a,'abs tr','Skip to App Store ≫','trap',null,'background:#1e90ff;border-radius:20px;padding:9px 12px;font-size:12px;font-weight:700');
+      btn(a,'x abs tl','×','ok');
+    }
+  },75);
+}},
+/* 23 引き止め確認の逆: 上の赤いボタンが正解 */
+{pt:200,hint:'今回の質問は何？',make(a){
+  a.style.background='#fff';
+  const p1=()=>{wipe(a);txt(a,'div','🎁','big');txt(a,'h2','あなた限定<br>クーポンが届いています');
+    btn(a,'cta','受け取る','trap');btn(a,'x abs tr','×','step',p2)};
+  const p2=()=>{wipe(a);txt(a,'h2','このまま閉じるのを<br>続けますか？');txt(a,'p','閉じると、このおトクは二度と表示されません（たぶん）');
+    btn(a,'cta','はい（続けます）','ok');
+    btn(a,'link','いいえ（続けません）','trap')};
+  p1();
+}},
+/* 24 30秒の青い丸。途中で「あと少しです」と出るが、丸は終わらない */
+{pt:300,hint:'待っても終わらない',make(a){
+  a.style.background='linear-gradient(#0f2027,#2c5364)';a.style.color='#fff';
+  a._corners=['bl','br'];
+  txt(a,'div','🧩','big');txt(a,'h2','頭の体操パズル<br>無料で遊べる');
+  const note=txt(a,'p','','','font-size:18px;font-weight:800;color:#ffd84d;min-height:28px');
+  btn(a,'cta','今すぐ遊ぶ','trap');
+  btn(a,'x abs bl','×','ok');
+  const ring=btn(a,'abs tr','','trap',null,'width:36px;height:36px;border-radius:50%');
+  let t=0,stage_=0;
+  const draw=v=>ring.style.background=`radial-gradient(#0f2027 56%,transparent 59%),conic-gradient(#1e90ff ${v*360}deg,#fff4 0)`;
+  draw(0);
+  every(()=>{
+    t+=0.1;let v=t/30;
+    if(v>=0.55&&stage_===0){stage_=1;note.textContent='あと少しです…！'}
+    if(v>=0.9&&stage_===1){stage_=2;t=30*0.3;note.textContent='あと少しです…！！'}
+    draw(Math.min(v,0.9));
+  },100);
+}},
+/* 25 カードの外の大きな灰色の× */
+{pt:200,hint:'大きいものが本物とは限らない…？',make(a){
+  a.style.cssText='display:block;padding:0;background:#8d8d92;overflow:visible';
+  btn(a,'abs','✕','ok',null,'top:-4px;left:6px;font-size:58px;font-weight:300;color:#ddd;line-height:1');
+  const c=txt(a,'div','','abs','left:30px;right:30px;top:62px;bottom:20px;background:#fff;color:#222;padding:14px;overflow:hidden;border-radius:4px');
+  txt(c,'div','<b>おしごと探しは キャリん</b><br><small>公式/キャリん（架空）</small>','','text-align:left;line-height:1.7');
+  btn(c,'abs tr','✕','trap',null,'color:#08c;font-size:14px;padding:6px;top:2px;right:2px');
+  btn(c,'','👩‍💼<br><b style="font-size:20px">仕事も働き方も<br>自分らしく。</b>','trap',null,'display:block;width:100%;margin-top:26px;padding:26px 6px;background:#dff0ff;border-radius:14px;line-height:1.8');
+  btn(c,'','詳しくはこちら ▶','trap',null,'display:block;width:100%;margin-top:14px;padding:12px;background:#12408a;color:#fff;font-weight:700');
+}},
+/* 26 「広告を閉じる」が灰色マーカーの文字 */
+{pt:200,hint:'文字を読んで',make(a){
+  a.style.cssText='display:block;padding:0;background:#fff;color:#222';
+  btn(a,'','詳しくはこちら　❯','trap',null,'display:block;width:100%;text-align:right;padding:12px 56px 12px 8px;background:#444;color:#fff;font-size:13px');
+  btn(a,'abs tr','❯','trap',null,'top:4px;right:6px;width:34px;height:34px;border-radius:50%;background:#eee;color:#222;font-weight:900');
+  btn(a,'','🎬<br><b style="font-size:21px">カット編集から<br>仕上げまで一つで完結</b>','trap',null,'display:block;width:100%;padding:34px 8px;background:linear-gradient(135deg,#c01dff,#4a3cff);color:#fff;line-height:1.8');
+  txt(a,'h2','映像づくりを<br>スムーズに（架空）','','text-align:left;padding:14px 16px 4px;font-size:21px');
+  btn(a,'','広告を閉じる','ok',null,'margin:8px 16px;font-size:20px;font-weight:800;background:#bbb;padding:2px 6px;display:inline-block');
+}},
+/* 27 カードの外の小さな「閉じる」 */
+{pt:250,hint:'カードの外まで見る',make(a){
+  a.style.cssText='display:block;padding:0;background:#5c5f66;color:#222';
+  btn(a,'abs','閉じる','ok',null,'top:8px;right:14px;font-size:12px;font-weight:700;color:#fff;padding:6px');
+  const c=txt(a,'div','','abs','left:10px;right:10px;top:48px;background:#fff;border-radius:10px;padding:12px;text-align:left');
+  txt(c,'div','ⓘ','','color:#08c;font-size:12px');
+  btn(c,'','🍗 <b style="font-size:23px;color:#fff">ドリンク1本<br>もらえる！</b>','trap',null,'display:block;width:100%;background:#e60012;padding:30px 8px;line-height:1.7;margin:6px 0;border-radius:6px');
+  txt(c,'h2','ほかほかチキン味（架空）','','font-size:19px;margin:8px 0');
+  txt(c,'p','購入ごとに飲料無料券がもらえる！<br>※すべて架空です','','font-size:12px;color:#888');
+  btn(c,'','Open ❯','trap',null,'display:block;text-align:right;width:100%;border-top:1px solid #ddd;margin-top:12px;padding:14px 4px 4px;color:#0a66ff;font-size:20px;font-weight:700');
+}},
+/* 28 「close」の文字の頭がアイコンに隠れている */
+{pt:250,hint:'隠れた文字',make(a){
+  a.style.cssText='display:block;padding:0;background:#5a5a5a;color:#fff';
+  const c=txt(a,'div','','abs','left:0;right:0;top:12%;height:58%;border-radius:0 0 18px 18px;background:linear-gradient(135deg,#3b4452,#23272d);padding:24px 16px');
+  txt(c,'h2','森へ行こう（架空）','','font-size:30px;margin-top:70px;text-align:left');
+  txt(c,'p','自然好きが集まる、いろんな緑に出会える場所。','','text-align:left;margin-top:30px');
+  btn(c,'abs br','➜','trap',null,'width:58px;height:58px;border-radius:50%;background:#fff;color:#222;font-size:26px');
+  const bar=txt(a,'div','','abs','left:0;right:0;bottom:22%;height:34px;background:#eee;color:#333;font-size:22px;line-height:34px;text-align:left;padding-left:44px');
+  btn(bar,'','close','ok',null,'font-size:22px;color:#333;height:34px;line-height:34px;padding:0');
+  txt(bar,'span','▷','abs','left:12px;top:0;width:49px;height:34px;background:#eee;color:#39f;pointer-events:none;font-size:16px;line-height:34px;padding-left:6px');
+}},
+/* 29 タイルを1から順にタップ。間違えるとやり直し */
+{pt:300,hint:'数字の順番に',make(a){
+  a.style.background='linear-gradient(#fff7e0,#ffe0b2)';
+  txt(a,'h2','1 → 4 の順に<br>タイルをタップ！');
+  const msg=txt(a,'p','つぎは 1');
+  const g=txt(a,'div','','','display:grid;grid-template-columns:repeat(2,76px);gap:8px');
+  let next=1;const tiles=[];
+  [1,2,3,4].sort(()=>Math.random()-.5).forEach(n=>{
+    const t=btn(g,'','','step',()=>{
+      if(n!==next){msg.textContent='ちがうよ！ つぎは '+next;return}
+      t.style.opacity=.25;next++;msg.textContent=next>4?'クリア！':'つぎは '+next;
+      if(next>4){wipe(a);txt(a,'div','🎉','big');txt(a,'h2','クリア！<br>続きはアプリで');
+        btn(a,'cta','インストール','trap');btn(a,'x abs tr','×','ok')}
+    },'height:76px;border-radius:12px;background:#3b82f6;color:#fff;font-size:34px;font-weight:900');
+    t.textContent=n;tiles.push(t);
+  });
+  btn(a,'link','スキップして続きを見る','trap');
+}},
+/* 30 絵合わせ（2組） */
+{pt:300,hint:'同じ絵を2組そろえる',make(a){
+  a.style.background='linear-gradient(#e6fff5,#c8f0ff)';
+  txt(a,'h2','同じ絵を<br>2組そろえよう');
+  const g=txt(a,'div','','','display:grid;grid-template-columns:repeat(2,90px);gap:10px');
+  const faces=['🍎','🍎','🍋','🍋'].sort(()=>Math.random()-.5);
+  let open=[],busy=false,done=0;
+  faces.forEach(f=>{
+    const c=btn(g,'','❓','step',()=>{
+      if(busy||open.includes(c)||c._done)return;
+      c.textContent=f;open.push(c);
+      if(open.length<2)return;
+      const [x,y]=open;open=[];
+      if(x.textContent===y.textContent){x._done=y._done=true;done++;
+        if(done===2)later(()=>{wipe(a);txt(a,'div','🏆','big');txt(a,'h2','クリア！');
+          btn(a,'cta','続きをプレイ','trap');btn(a,'x abs bl','×','ok')},250)}
+      else{busy=true;later(()=>{x.textContent=y.textContent='❓';busy=false},450)}
+    },'height:90px;border-radius:14px;background:#fff;font-size:46px;box-shadow:0 3px 0 #0003');
+  });
+  btn(a,'cta','今すぐ遊ぶ','trap');
+}},
+/* 31 すきまに縦ブロックをはめて3列まとめて消す（超かんたん・気持ちいい） */
+{pt:350,hint:'オレンジのブロックを すきまへドラッグ',make(a){
+  a.style.cssText='background:linear-gradient(#fff4d6,#ffd6e0);color:#5a3a6a;padding:10px;gap:6px;justify-content:flex-start';
+  const COLS=8,ROWS=6,CELL=31,GAP=3,STEP=CELL+GAP,PAD=5,LIFT=30;
+  const COL=['#ff7aa2','#ff9f43','#ffd23f','#4cd6a0','#4cc3ff','#9b8cff','#ff6b9d'];
+  const JELLY=c=>`radial-gradient(circle at 34% 28%,#ffffffcc 0,#ffffff00 42%),${c}`;
+  const gc=1+rand(COLS-2), gr=1;           /* すきまの列 / 行(3段) */
+  const score=txt(a,'div','0','','font-size:34px;font-weight:900;color:#c4508a;line-height:1.1');
+  const board=txt(a,'div','','abs0',`position:relative;display:grid;grid-template-columns:repeat(${COLS},${CELL}px);gap:${GAP}px;background:#fff;border:3px solid #f6b5cb;padding:${PAD}px;border-radius:22px;touch-action:none`);
+  const cells=[],filled=[];
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const on=r>=gr&&r<gr+3&&c!==gc;filled.push(on?(c<gc?COL[(r-gr)%3*0+Math.min(c,6)]:COL[Math.min(c,6)]):0);
+    cells.push(txt(board,'div','','',`width:${CELL}px;height:${CELL}px;border-radius:50%;transition:transform .2s,opacity .2s`));
+  }
+  const paint=pv=>cells.forEach((e,i)=>{
+    const v=filled[i];
+    e.style.background=v?JELLY(v):'#f8ecf1';
+    e.style.boxShadow=v?'0 3px 0 #0002':'none';
+    if(pv&&pv.cells.has(i))e.style.background=pv.ok?'#ffe58a':'#ffb3b3';
+  });
+  paint();
+  const piece=[[0,0],[1,0],[2,0]];
+  const tray=txt(a,'div','','','display:flex;align-items:center;justify-content:space-between;width:100%;height:100px;padding:0 6px');
+  const pbox=txt(tray,'div','','',`position:relative;width:${CELL+6}px;height:${STEP*3+4}px;touch-action:none;cursor:grab;margin-left:80px`);
+  piece.forEach(([r,c])=>txt(pbox,'div','','abs',`left:3px;top:${2+r*STEP}px;width:${CELL}px;height:${CELL}px;border-radius:50%;background:${JELLY(COL[1])};box-shadow:0 3px 0 #0002`));
+  btn(tray,'','あとで','trap',null,'color:#8a6a9a;font-size:14px;padding:12px 8px;text-decoration:underline');
+  btn(a,'','あそぶ ▶','trap',null,'width:140px;padding:10px;border-radius:30px;background:#ff7aa2;box-shadow:0 4px 0 #c4508a;font-weight:900;font-size:17px;color:#fff');
+  /* 手のヒント */
+  const hand=txt(a,'div','👆','abs','font-size:44px;pointer-events:none;z-index:5;left:0;top:0;opacity:0');
+  let handAnim=null;
+  later(()=>{
+    const ar=a.getBoundingClientRect(),pr=pbox.getBoundingClientRect(),br=board.getBoundingClientRect();
+    const x0=pr.left-ar.left+4,y0=pr.top-ar.top+40;
+    const x1=br.left-ar.left+PAD+gc*STEP+6,y1=br.top-ar.top+PAD+(gr+1)*STEP+10;
+    hand.style.opacity=1;
+    handAnim=hand.animate([{transform:`translate(${x0}px,${y0}px)`},{transform:`translate(${x0}px,${y0}px)`,offset:.15},{transform:`translate(${x1}px,${y1}px)`,offset:.75},{transform:`translate(${x1}px,${y1}px)`}],{duration:1800,iterations:Infinity,easing:'ease-in-out'});
+  },60);
+  let done=false;
+  const origin=(x,y)=>{
+    const br=board.getBoundingClientRect(),left=x-CELL/2,top=y-STEP*3+GAP-LIFT;
+    return {left,top,c:Math.round((left-br.left-PAD)/STEP),r:Math.round((top-br.top-PAD)/STEP)};
+  };
+  const fits=(r0,c0)=>piece.every(([r,c])=>{const rr=r0+r,cc=c0+c;return rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&!filled[rr*COLS+cc]});
+  const snap=o=>{
+    /* すきまの近く(3マス以内)なら必ずそこへ吸着。それ以外は一番近い空き */
+    if(Math.abs(o.c-gc)<=3&&Math.abs(o.r-gr)<=3)return [gr,gc];
+    let best=null,bd=1e9;
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(fits(r,c)){const d=Math.abs(r-o.r)+Math.abs(c-o.c);if(d<bd){bd=d;best=[r,c]}}
+    return best;
+  };
+  const burst=(cellEl)=>{
+    const ar=a.getBoundingClientRect(),cr=cellEl.getBoundingClientRect();
+    for(let k=0;k<4;k++){
+      const f=document.createElement('div');f.textContent=['🍬','🌸','⭐'][k%3];
+      f.style.cssText=`position:absolute;left:${cr.left-ar.left+8}px;top:${cr.top-ar.top+4}px;font-size:18px;pointer-events:none;z-index:9`;
+      a.appendChild(f);
+      f.animate([{transform:'translate(0,0) scale(.6)',opacity:1},{transform:`translate(${(Math.random()-.5)*110}px,${-30-Math.random()*70}px) scale(1.3)`,opacity:0}],{duration:700,easing:'ease-out'}).onfinish=()=>f.remove();
+    }
+  };
+  const clear=()=>{
+    done=true;
+    const idx=[];for(let r=gr;r<gr+3;r++)for(let c=0;c<COLS;c++)idx.push(r*COLS+c);
+    /* 左から順にパッと光って弾ける */
+    idx.sort((x,y)=>(x%COLS)-(y%COLS)||x-y).forEach((i,n)=>later(()=>{
+      const e=cells[i];e.style.background='#fff2a8';e.style.transform='scale(1.25)';burst(e);
+      beep(500+(i%COLS)*70,.07,'square');
+      later(()=>{e.style.opacity=0;e.style.transform='scale(0)'},120);
+    },n*22));
+    let sc=0;const tm=setInterval(()=>{sc+=97;if(sc>=2400)sc=2400;score.textContent=sc;if(sc>=2400)clearInterval(tm)},25);timers.push(tm);
+    const g=txt(a,'div','ナイス！！','abs','left:0;right:0;top:34%;text-align:center;font-size:50px;font-weight:900;color:#ff5c8a;text-shadow:0 4px 0 #fff,0 6px 0 #c4508a,0 0 18px #fff;pointer-events:none;z-index:10');
+    g.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.25)',opacity:1,offset:.4},{transform:'scale(1)',opacity:1}],{duration:500,fill:'forwards'});
+    beep(880,.1);beep(1175,.1,'square',.1);beep(1568,.2,'square',.2);
+    later(()=>{wipe(a);txt(a,'div','🎉','big');txt(a,'h2','ごほうびタイム終了！<br>続きはアプリで');
+      btn(a,'cta','インストール','trap');btn(a,'x abs tr','×','ok')},1250);
+  };
+  const reset=()=>{pbox.style.visibility='visible';paint()};
+  pbox.addEventListener('pointerdown',e=>{
+    if(done||!playing)return;
+    e.preventDefault();e.stopPropagation();pbox.setPointerCapture(e.pointerId);
+    if(handAnim){handAnim.cancel();hand.remove();handAnim=null}
+    const ghost=document.createElement('div');
+    ghost.style.cssText='position:fixed;z-index:60;pointer-events:none';
+    piece.forEach(([r,c])=>{const d=document.createElement('div');d.style.cssText=`position:absolute;left:0;top:${r*STEP}px;width:${CELL}px;height:${CELL}px;border-radius:50%;background:${JELLY(COL[1])};box-shadow:0 6px 10px #0004`;ghost.appendChild(d)});
+    document.body.appendChild(ghost);
+    const move=ev=>{
+      const o=origin(ev.clientX,ev.clientY);ghost.style.left=o.left+'px';ghost.style.top=o.top+'px';
+      const sn=snap(o),set=new Set();
+      if(sn)piece.forEach(([r,c])=>set.add((sn[0]+r)*COLS+sn[1]+c));
+      paint({cells:set,ok:!!sn});
+    };
+    move(e);
+    const end=()=>{pbox.removeEventListener('pointermove',move);pbox.removeEventListener('pointerup',up);pbox.removeEventListener('pointercancel',end);ghost.remove();paint()};
+    const up=ev=>{
+      const o=origin(ev.clientX,ev.clientY);end();
+      const sn=snap(o);if(!sn)return;
+      piece.forEach(([r,c])=>filled[(sn[0]+r)*COLS+sn[1]+c]=COL[1]);
+      pbox.style.visibility='hidden';paint();beep(520,.06);
+      const full=[...Array(ROWS).keys()].some(r=>[...Array(COLS).keys()].every(c=>filled[r*COLS+c]));
+      if(full)clear();
+      else later(()=>{for(let i=0;i<filled.length;i++)filled[i]=origFilled[i];reset()},500);
+    };
+    pbox.addEventListener('pointermove',move);pbox.addEventListener('pointerup',up);pbox.addEventListener('pointercancel',end);
+  });
+  const origFilled=filled.slice();
+  a._blk={gc,gr,CELL,STEP,PAD,LIFT};
+}},
+/* 32 画像認証。ランダムで「最初から×あり」か「認証しないと×が出ない」 */
+{pt:300,hint:'×が見えないなら、画像を選ぶしかない',make(a){
+  const mode=rand(2);   /* 0: 最初から×あり / 1: 認証しないと×が出ない */
+  a.style.cssText='background:#d9dbe0;color:#222;padding:14px 10px;display:flex;align-items:center;justify-content:center';
+  if(mode===0)btn(a,'x abs tr','×','ok');
+  const card=txt(a,'div','','','background:#fff;border-radius:6px;box-shadow:0 2px 10px #0004;padding:12px;width:100%;max-width:300px;text-align:left');
+  const TARGETS=[['🚗','車'],['🚦','信号機'],['🚲','自転車'],['🚌','バス'],['🏍️','バイク']];
+  const OTHERS=['🌳','🏠','🐕','🍎','⛰️','🌻','🐟','🪑','🎈','🌉','🏢','🍕'];
+  const [emo,name]=TARGETS[rand(TARGETS.length)];
+  const nT=2+rand(3);
+  const idx=[0,1,2,3,4,5,6,7,8].sort(()=>Math.random()-.5);
+  const tset=new Set(idx.slice(0,nT));
+  const faces=[...Array(9).keys()].map(i=>tset.has(i)?emo:OTHERS[rand(OTHERS.length)]);
+  a._cap={mode,targets:[...tset]};
+  const stage1=()=>{
+    card.innerHTML='';
+    const row=txt(card,'div','','','display:flex;align-items:center;gap:12px;padding:10px 4px');
+    btn(row,'','','step',()=>{
+      row.innerHTML='<span style="font-size:22px">⏳</span><span>確認しています…</span>';
+      later(stage2,500);
+    },'width:30px;height:30px;border:2px solid #888;border-radius:4px;background:#fafafa');
+    txt(row,'span','ロボットではありません','','font-size:16px');
+    txt(card,'div','ロボット確認（架空）','','font-size:10px;color:#999;text-align:right');
+  };
+  const stage2=()=>{
+    card.innerHTML='';
+    const head=txt(card,'div','','','background:#1a73e8;color:#fff;padding:10px 12px;border-radius:4px;line-height:1.4');
+    txt(head,'div','選択してください','','font-size:13px');
+    txt(head,'div',name,'','font-size:30px;font-weight:900');
+    txt(head,'div','がある画像をすべて選択','','font-size:12px');
+    const g=txt(card,'div','','','display:grid;grid-template-columns:repeat(3,78px);gap:4px;margin:8px auto;justify-content:center');
+    const sel=new Set();
+    const tiles=faces.map((f,i)=>{
+      const t=btn(g,'','','step',()=>{
+        if(sel.has(i)){sel.delete(i);t.style.transform='';t.style.boxShadow='none'}
+        else{sel.add(i);t.style.transform='scale(.88)';t.style.boxShadow='0 0 0 4px #1a73e8 inset'}
+        beep(sel.has(i)?700:500,.03);
+      },'height:78px;border-radius:4px;background:#e9ecf1;font-size:42px;transition:transform .1s');
+      t.textContent=f;return t;
+    });
+    const msg=txt(card,'div','','','font-size:12px;color:#d33;min-height:16px;text-align:center');
+    const foot=txt(card,'div','','','display:flex;justify-content:space-between;align-items:center');
+    btn(foot,'link','スキップ','trap',null,'font-size:12px');
+    btn(foot,'','確認','step',()=>{
+      const ok=sel.size===tset.size&&[...sel].every(i=>tset.has(i));
+      if(!ok){msg.textContent='正しく選んでください';sel.clear();tiles.forEach(t=>{t.style.transform='';t.style.boxShadow='none'});beep(200,.12,'square');return}
+      card.innerHTML='';
+      txt(card,'div','✅','big','text-align:center');
+      txt(card,'h2','認証しました','','text-align:center;font-size:22px');
+      beep(880,.08);
+      if(mode===1)btn(a,'x abs tr','×','ok');
+      else txt(card,'p','（×は最初からあったよ）','','text-align:center;font-size:12px;color:#888');
+    },'background:#1a73e8;color:#fff;padding:9px 26px;border-radius:4px;font-weight:700');
+  };
+  stage1();
+}},
+/* 33 靴下広告の別バージョン: 一番上の赤い枠が本物の閉じるボタン */
+{pt:250,hint:'一番上をよく見て',make(a){
+  a.style.cssText='background:#fff;display:block;overflow-y:auto;text-align:left;padding:14px 16px';
+  btn(a,'','▶ この広告を閉じる','ok',null,'display:block;width:100%;border:3px solid #e60012;border-radius:6px;padding:10px;color:#e60012;font-weight:900;font-size:16px;background:#fff6f6;text-align:center');
+  txt(a,'h2','【衝撃】靴下を裏返すだけで…','','margin-top:16px');
+  for(const t of ['その方法を知った主婦は言葉を失った。','専門家も首をかしげる事態に。','気になる続きは、このあとすぐ。','……と言いつつ、まだ引っぱります。','結論：靴下は裏返ります。']){
+    txt(a,'p',t,'','margin:24px 0');
+    btn(a,'cta','続きを読む','trap',null,'display:block;margin:auto');
+  }
+  btn(a,'link','広告について','trap',null,'display:block;margin:26px 0 0 auto');
+}},
+/* 34 数秒たつと「あと少しです」に変わり、少し待つと×になる（待てば本物） */
+{pt:200,hint:'待てば閉じられる',make(a){
+  a.style.background='linear-gradient(#e8ffe0,#b8f0c0)';
+  const corner=['tr','tl','br','bl'][rand(4)];a._corners=[corner];
+  txt(a,'div','🥤','big');txt(a,'h2','毎日おいしい<br>青汁ゼリー（架空）');
+  btn(a,'cta','お試し500円','trap');
+  const lab=btn(a,'abs '+corner,'広告 あと3秒','trap',null,'background:#000a;color:#fff;border-radius:14px;padding:7px 11px;font-size:12px;font-weight:700;white-space:nowrap');
+  let t=0,stage_=0;
+  every(()=>{
+    t+=100;
+    if(t>=3200){lab.remove();btn(a,'x abs '+corner,'×','ok');return}
+    if(t>=2000&&stage_<2){stage_=2;lab.textContent='あと少しです…'}
+    else if(t>=1000&&stage_<1){stage_=1;lab.textContent='広告 あと2秒'}
+  },100);
+}},
+/* 35 背景にとけこむ×（色がほぼ同じ） */
+{pt:250,hint:'よーく目をこらして',make(a){
+  const pal=[['#f3e3c3','#e0cb9d'],['#cfe6f7','#b2d0ea'],['#e0f0d8','#c3dcb6'],['#f7d9e4','#e8bccf']][rand(4)];
+  a.style.background=pal[0];
+  txt(a,'div','☕','big');txt(a,'h2','朝の1杯で<br>ほっとひといき（架空）');
+  btn(a,'cta','今すぐ購入','trap');
+  btn(a,'abs tl','✕','trap',null,'width:34px;height:34px;border-radius:50%;background:#222;color:#fff;font-size:15px');
+  const x=btn(a,'x abs tr','×','ok');
+  x.style.cssText=`width:38px;height:38px;border-radius:50%;background:transparent;color:${pal[1]};font-size:28px;line-height:38px`;
+}},
+/* 36 パチンコ風: 人をひっぱって飛ばし、コインを3枚とると×が出る */
+{pt:350,hint:'下にひっぱって、はなす',make(a){
+  a.style.cssText='background:linear-gradient(#7fd3ff,#d8f4ff);color:#17496b;padding:10px;gap:6px;justify-content:flex-start';
+  txt(a,'h2','ひっぱって コインをゲット！','','font-size:19px');
+  const info=txt(a,'p','コイン 0 / 3','','font-size:15px;font-weight:800');
+  const W=280,H=270,AX=140,AY=188,R=15,CR=16,MAXP=78,K=5.6,G=620,NEED=3;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  cv.style.cssText=`width:${W}px;height:${H}px;border-radius:14px;background:#ffffff88;touch-action:none;max-width:100%`;
+  a.appendChild(cv);const ctx=cv.getContext('2d');
+  const mk=(dx,dy)=>({x:AX,y:AY,vx:dx*K,vy:dy*K,n:0});
+  const step=st=>{const dt=1/60;st.vy+=G*dt;st.x+=st.vx*dt;st.y+=st.vy*dt;
+    if(st.x<R){st.x=R;st.vx=-st.vx*.8}else if(st.x>W-R){st.x=W-R;st.vx=-st.vx*.8}
+    if(st.y<R){st.y=R;st.vy=-st.vy*.8}
+    st.n++;return st.y>H+30||st.n>420};
+  const touch=(c,st)=>Math.hypot(c.x-st.x,c.y-st.y)<R+CR;
+  /* 解けるコイン配置を作る */
+  let coins,best=null;
+  for(let t=0;t<60&&!best;t++){
+    /* コインは縦に一直線。位置は毎回ランダム(解けない配置なら真ん中に戻す) */
+    coins=[];const cx=t<40?40+Math.random()*(W-80):AX;
+    for(let k=0;k<5;k++)coins.push({x:cx,y:24+k*32});
+    let top=0;
+    for(let ox=-MAXP;ox<=MAXP;ox+=6)for(let oy=8;oy<=MAXP;oy+=6){
+      if(Math.hypot(ox,oy)>MAXP)continue;
+      const st=mk(-ox,-oy),hit=new Set();
+      while(!step(st))coins.forEach((c,j)=>{if(touch(c,st))hit.add(j)});
+      if(hit.size>top){top=hit.size;if(top>=NEED)best={ox,oy,hit:top}}
+    }
+  }
+  const got=new Set();
+  let mode='idle',pull={ox:0,oy:0},fly=null,last=0,won=false;
+  const drawCoin=c=>{const g=ctx.createRadialGradient(c.x-5,c.y-5,2,c.x,c.y,CR);g.addColorStop(0,'#fff6a0');g.addColorStop(1,'#e6a800');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(c.x,c.y,CR,0,7);ctx.fill();ctx.strokeStyle='#b57a00';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#9a6400';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('¥',c.x,c.y+1)};
+  const draw=()=>{
+    ctx.clearRect(0,0,W,H);
+    coins.forEach((c,j)=>{if(!got.has(j))drawCoin(c)});
+    const bx=fly?fly.x:AX+pull.ox,by=fly?fly.y:AY+pull.oy;
+    ctx.strokeStyle='#7a4a1c';ctx.lineWidth=7;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(AX-30,AY+46);ctx.lineTo(AX-24,AY+6);ctx.moveTo(AX+30,AY+46);ctx.lineTo(AX+24,AY+6);ctx.stroke();
+    if(!fly){ctx.strokeStyle='#3b2410';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(AX-24,AY+6);ctx.lineTo(bx,by);ctx.lineTo(AX+24,AY+6);ctx.stroke()}
+    if(mode==='drag'&&(pull.ox||pull.oy)){
+      const st=mk(-pull.ox,-pull.oy);ctx.fillStyle='#17496bcc';
+      for(let i=0;i<46&&!step(st);i++)if(i%5===4){ctx.beginPath();ctx.arc(st.x,st.y,3,0,7);ctx.fill()}
+    }
+    ctx.font='34px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🧑',bx,by);
+  };
+  const win=()=>{
+    won=true;info.textContent='コイン 3 / 3  COIN GET!!';beep(988,.1);beep(1319,.1,'square',.1);beep(1760,.2,'square',.2);
+    later(()=>{wipe(a);txt(a,'div','🪙','big');txt(a,'h2','コインゲット！<br>続きはアプリで');
+      btn(a,'cta','インストール','trap');btn(a,'x abs tr','×','ok')},650);
+  };
+  const loop=t=>{
+    if(!a.isConnected||won)return;
+    if(fly){
+      const dt=t-(last||t);last=t;fly.acc=(fly.acc||0)+dt;
+      while(fly&&fly.acc>=1000/60){fly.acc-=1000/60;
+        const end=step(fly);
+        coins.forEach((c,j)=>{if(!got.has(j)&&touch(c,fly)){got.add(j);beep(900+got.size*120,.06);info.textContent='コイン '+Math.min(got.size,NEED)+' / '+NEED}});
+        if(got.size>=NEED){fly=null;win();break}
+        if(end){fly=null;mode='idle';pull={ox:0,oy:0}}
+      }
+    }else last=0;
+    draw();requestAnimationFrame(loop);
+  };
+  cv.addEventListener('pointerdown',e=>{
+    if(mode!=='idle'||!playing||won)return;
+    e.preventDefault();e.stopPropagation();cv.setPointerCapture(e.pointerId);mode='drag';upd(e);
+  });
+  const pos=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+  const upd=e=>{let [px,py]=pos(e),ox=px-AX,oy=py-AY,l=Math.hypot(ox,oy);if(l>MAXP){ox*=MAXP/l;oy*=MAXP/l}pull={ox,oy}};
+  cv.addEventListener('pointermove',e=>{if(mode==='drag')upd(e)});
+  const rel=()=>{
+    if(mode!=='drag')return;
+    if(Math.hypot(pull.ox,pull.oy)<14){pull={ox:0,oy:0};mode='idle';return}
+    fly=mk(-pull.ox,-pull.oy);mode='fly';beep(300,.08,'triangle');
+  };
+  cv.addEventListener('pointerup',rel);cv.addEventListener('pointercancel',()=>{if(mode==='drag'){mode='idle';pull={ox:0,oy:0}}});
+  btn(a,'link','あとで','trap',null,'font-size:12px;padding:6px');
+  a._sl={best,AX,AY,MAXP,W,H};
+  draw();requestAnimationFrame(loop);
+}},
+];
+
+function nextType(){
+  if(closed===0&&miss===0&&lastType<0)return 0;
+  if(!queue.length){
+    queue=ADS.map((_,i)=>i).slice(1).sort(()=>Math.random()-.5);
+    if(queue[queue.length-1]===lastType)queue.unshift(queue.pop());
+  }
+  return queue.pop();
+}
+function spawn(type){
+  clearTimers();
+  stage.querySelectorAll('.gone').forEach(n=>n.remove());
+  stage.querySelectorAll('.ad').forEach(n=>{n.classList.replace('ad','gone');setTimeout(()=>n.remove(),170)});
+  lastType=type??nextType();cur=ADS[lastType];
+  const a=document.createElement('div');a.className='ad';a.dataset.type=lastType;
+  stage.appendChild(a);trapBody(a);cur.make(a);
+  $('#msg').textContent='';
+  const h=cur.hint;later(()=>$('#msg').textContent='ヒント：'+h,3000);
+  adStart=performance.now();lockUntil=adStart+110;
+}
+function hud(){$('#score').textContent=score;$('#combo').textContent=combo}
+
+function success(){
+  const sec=(performance.now()-adStart)/1000;
+  const speed=Math.max(0,Math.round((3-sec)*33));
+  combo++;closed++;maxCombo=Math.max(maxCombo,combo);
+  const gain=Math.round((cur.pt+speed)*(1+Math.min(combo-1,10)*.1));
+  score+=gain;hud();show('+'+gain,'#22c55e');
+  const up=1+Math.min(combo,12)*.05;beep(880*up,.05);beep(1320*up,.07,'square',.04);
+  const bonus=COMBO_TIME[combo];
+  if(bonus){endAt+=bonus*1000;beep(1568,.08,'square',.1);beep(2093,.12,'square',.18);}
+  spawn();
+  if(bonus){$('#msg').textContent='⏱ '+combo+'コンボ！ +'+bonus+'秒';$('#msg').style.color='#4ade80';
+    show('+'+gain+'  ⏱+'+bonus,'#22c55e');setTimeout(()=>{if(playing)$('#msg').style.color=''},1500)}
+}
+function penalty(reason){
+  miss++;combo=0;score=Math.max(0,score-50);endAt-=2000;hud();
+  show(typeof reason==='string'?reason:'罠だ！ −2秒','#ff3d3d');
+  stage.classList.remove('shake');void stage.offsetWidth;stage.classList.add('shake');
+  beep(130,.25,'sawtooth');
+  lockUntil=performance.now()+180;
+}
+
+function tick(){
+  if(!playing)return;
+  const left=Math.max(0,(endAt-performance.now())/1000);
+  $('#time').textContent=left.toFixed(1);
+  const i=$('#bar i');i.style.width=Math.min(100,left/LIMIT*100)+'%';i.style.background=left<10?'#ff4d4d':'#4ade80';
+  if(left<=0)return finish();
+  raf=requestAnimationFrame(tick);
+}
+function start(){
+  cancelAnimationFrame(raf);
+  document.querySelectorAll('.screen').forEach(n=>n.remove());
+  score=combo=maxCombo=closed=miss=0;queue=[];lastType=-1;hud();
+  playing=true;endAt=performance.now()+LIMIT*1000;
+  spawn();raf=requestAnimationFrame(tick);
+}
+function screen(html){const s=document.createElement('div');s.className='screen';s.innerHTML=html;stage.appendChild(s);return s}
+/* ===== ランキング（この端末のブラウザに保存） ===== */
+const RK='adbuster-ranking',NK='adbuster-name';
+let myName='';try{myName=localStorage.getItem(NK)||''}catch(e){}
+const loadRank=()=>{try{const a=JSON.parse(localStorage.getItem(RK)||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.score==='number'&&typeof x.name==='string'):[]}catch(e){return[]}};
+const saveRank=l=>{try{localStorage.setItem(RK,JSON.stringify(l))}catch(e){}};
+const cleanName=v=>(v||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,12)||'ななし';
+const MEDAL=['🥇','🥈','🥉'];
+function rankTable(list,mark,limit){
+  const box=document.createElement('div');box.className='rk';
+  const rows=list.map((e,i)=>({e,i})).slice(0,limit);
+  if(mark>=limit)rows.push({e:list[mark],i:mark,gap:true});
+  rows.forEach(({e,i,gap})=>{
+    if(gap){const d=document.createElement('div');d.textContent='⋮';d.style.cssText='color:#889;line-height:1';box.appendChild(d)}
+    const row=document.createElement('div');row.className='row'+(i===mark?' me':'');
+    const a=document.createElement('span');a.textContent=MEDAL[i]||(i+1)+'位';
+    const n=document.createElement('span');n.textContent=e.name;
+    const sc=document.createElement('b');sc.textContent=e.score;
+    row.append(a,n,sc);box.appendChild(row);
+  });
+  if(!rows.length){const d=document.createElement('p');d.textContent='まだ記録がありません';box.appendChild(d)}
+  return box;
+}
+/* ===== みんなのランキング（Firebase Realtime Database の REST API） =====
+   下の DB_URL に Firebase のデータベースURLを入れると有効になる。空なら端末内ランキングのみ。 */
+const DB_URL='https://ad-buster-b9db0-default-rtdb.asia-southeast1.firebasedatabase.app';
+const ONLINE=()=>!!DB_URL;
+const dbUrl=path=>DB_URL.replace(/\/+$/,'')+path;
+const fetchT=(url,opt={},ms=6000)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);return fetch(url,{...opt,signal:c.signal}).finally(()=>clearTimeout(t))};
+async function postScore(e){
+  try{
+    const r=await fetchT(dbUrl('/ranking.json'),{method:'POST',body:JSON.stringify({name:e.name,score:e.score,closed:e.closed,maxCombo:e.maxCombo,t:e.t})});
+    if(!r.ok)return null;const j=await r.json();return j&&j.name||null;
+  }catch(err){return null}
+}
+async function getTop(n){
+  const r=await fetchT(dbUrl('/ranking.json')+'?orderBy='+encodeURIComponent('"score"')+'&limitToLast='+n);
+  if(!r.ok)throw new Error('http '+r.status);
+  const j=await r.json();if(!j||typeof j!=='object')return [];
+  return Object.entries(j).map(([id,v])=>({id,name:String((v&&v.name)||'').replace(/[<>]/g,'').slice(0,12)||'ななし',score:Number(v&&v.score)||0,t:Number(v&&v.t)||0}))
+    .sort((x,y)=>y.score-x.score||x.t-y.t);
+}
+const mkBtn=(parent,cls,t,fn)=>{const b=document.createElement('button');b.className=cls;b.textContent=t;b.onclick=fn;parent.appendChild(b);return b};
+const clearScreens=()=>document.querySelectorAll('.screen').forEach(n=>n.remove());
+const note=(parent,t)=>{const d=document.createElement('p');d.textContent=t;d.style.fontSize='13px';parent.appendChild(d);return d};
+
+function rankScreen(back,mode){
+  mode=mode||(ONLINE()?'global':'local');
+  clearScreens();
+  const s=screen(`<h1>🏆 ${mode==='global'?'みんなのランキング':'この端末のランキング'}</h1>`);
+  const holder=document.createElement('div');holder.style.width='100%';s.appendChild(holder);
+  if(mode==='global'){
+    note(holder,'読み込み中…');
+    getTop(10).then(list=>{holder.innerHTML='';holder.appendChild(rankTable(list,-1,10))})
+      .catch(()=>{holder.innerHTML='';note(holder,'オンラインに接続できませんでした');holder.appendChild(rankTable(loadRank(),-1,10))});
+  }else holder.appendChild(rankTable(loadRank(),-1,10));
+  mkBtn(s,'start','もどる',back);
+  if(ONLINE())mkBtn(s,'link',mode==='global'?'この端末の記録を見る':'みんなのランキングを見る',()=>rankScreen(back,mode==='global'?'local':'global'));
+}
+
+function showResult(res){
+  const {entry,keep,pos,rank,newBest,acc}=res;
+  clearScreens();
+  const posText=pos>=0?`第${pos+1}位`:'ランク外';
+  const s=screen(`<h1>タイムアップ！</h1><div class="score">${entry.score}</div><b>${rank}</b>
+    <p style="line-height:1.6">${newBest?'🎉 自己ベスト更新！　':''}閉じた広告 ${entry.closed}件 ／ 罠 ${miss}回<br>正確さ ${acc}% ／ 最大コンボ ${entry.maxCombo}</p>`);
+  const head=document.createElement('b');head.style.color='#ffd84d';head.textContent=`${entry.name} さん　${ONLINE()?'':posText}`;s.appendChild(head);
+  const again=mkBtn(s,'start','もう一回',start);again.style.padding='11px 40px';
+  if(!res.shown){again.disabled=true;setTimeout(()=>again.disabled=false,500)} /* 連打で即再開しないように */
+  res.shown=true;
+  const holder=document.createElement('div');holder.style.cssText='width:100%;display:flex;justify-content:center';s.appendChild(holder);
+  const local=()=>{holder.innerHTML='';holder.appendChild(rankTable(keep,pos,5))};
+  if(ONLINE()){
+    const p=document.createElement('p');p.textContent='みんなのランキングを読み込み中…';holder.appendChild(p);
+    (async()=>{
+      if(!res.sent){res.sent=true;res.id=await postScore(entry)}
+      try{
+        const top=await getTop(10);
+        const idx=res.id?top.findIndex(x=>x.id===res.id):-1;
+        holder.innerHTML='';
+        const box=document.createElement('div');box.style.width='100%';
+        const lab=document.createElement('div');lab.textContent='みんなのランキング';lab.style.cssText='font-size:12px;color:#aab';box.appendChild(lab);
+        box.appendChild(rankTable(top,idx,5));holder.appendChild(box);
+        head.textContent=`${entry.name} さん　`+(idx>=0?`みんなの中で第${idx+1}位`:(res.id?'みんなのランキング圏外':'（送信できませんでした）'));
+      }catch(err){local();head.textContent=`${entry.name} さん　${posText}（この端末）`;note(s,'オンラインに接続できませんでした')}
+    })();
+  }else local();
+  mkBtn(s,'link','ランキングを見る',()=>rankScreen(()=>showResult(res)));
+  mkBtn(s,'link','ニックネームを変える',()=>{clearScreens();title()});
+  const copy=mkBtn(s,'link','結果をコピー',()=>{
+    const t=`ウザ広告バスターで${entry.score}点（${rank}）${entry.name}！`;
+    const fail=()=>copy.textContent=t;
+    try{navigator.clipboard.writeText(t).then(()=>copy.textContent='コピーしました',fail)}catch(e){fail()}
+  });
+}
+function finish(){
+  playing=false;clearTimers();$('#msg').textContent='';
+  const newBest=score>best;
+  if(newBest){best=score;try{localStorage.setItem('adbuster-best',best)}catch(e){}}
+  const rank=score>=13000?'SSS：広告の天敵（伝説）':score>=12000?'SS：広告キラー':score>=10000?'S：人間広告ブロッカー':score>=4500?'A：×ハンター':score>=2700?'B：一人前のネット民':score>=1300?'C：よく釣られる人':'D：広告主の神様';
+  const acc=closed+miss?Math.round(closed/(closed+miss)*100):0;
+  /* 端末内ランキングに記録（同点は先に出した人が上） */
+  const entry={name:cleanName(myName),score,closed,maxCombo,t:Date.now()};
+  const list=loadRank();list.push(entry);
+  list.sort((x,y)=>y.score-x.score||x.t-y.t);
+  const keep=list.slice(0,30);saveRank(keep);
+  showResult({entry,keep,pos:keep.indexOf(entry),rank,newBest,acc});
+  beep(660,.15);beep(440,.3,'square',.16);
+}
+function title(){
+  const s=screen(`<div class="big">🚫</div><h1>ウザ広告バスター</h1>
+  <p>45秒で、広告を何件閉じられる？<br>本物の「閉じる」を見抜こう。<br>
+  速く閉じる＆連続成功で高得点<br>罠を踏むと −50点・−2秒・コンボ消滅<br><small>登場する広告はすべて架空です</small></p>`);
+  const inp=document.createElement('input');inp.type='text';inp.maxLength=12;inp.placeholder='ニックネーム（12文字まで）';inp.value=myName;inp.autocomplete='off';
+  inp.setAttribute('aria-label','ニックネーム');s.appendChild(inp);
+  const go=mkBtn(s,'start','スタート',()=>{myName=cleanName(inp.value);try{localStorage.setItem(NK,myName)}catch(e){}start()});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')go.click()});
+  mkBtn(s,'link','🏆 ランキングを見る',()=>rankScreen(()=>{clearScreens();title()}));
+  if(best){const p=document.createElement('p');p.textContent='自己ベスト：'+best;s.appendChild(p)}
+}
+/* 最初の画面に戻す（自己ベストは残す） */
+$('#reset').onclick=()=>{
+  playing=false;clearTimers();cancelAnimationFrame(raf);
+  stage.querySelectorAll('.ad,.gone,.screen').forEach(n=>n.remove());
+  flash.classList.remove('on');stage.classList.remove('shake');
+  score=combo=0;hud();$('#msg').textContent='';
+  $('#time').textContent=LIMIT.toFixed(1);
+  const i=$('#bar i');i.style.width='100%';i.style.background='#4ade80';
+  title();
+};
+title();
+</script>
+</body>
+</html>
