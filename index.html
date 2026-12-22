@@ -758,7 +758,7 @@ $('#mute').onclick=()=>{sound=!sound;drawMute();syncBgm();if(sound){beep(880,.06
 
 /* ===== BGM =====
    index.html と同じ場所に bgm.mp3 を置くと、音マークをオンにしたときに流れる（ファイルが無ければ効果音だけ） */
-const BGM_FILE='bgm.mp3',BGM_VOLUME=0.4;   /* 曲のファイル名 / 音量 0〜1 */
+const BGM_FILE='bgm.mp3',BGM_VOLUME=0.2;   /* 曲のファイル名 / 音量 0〜1 */
 const SOUND_TIP='音を出すなら 上のマークをおしてね';
 let bgm=null,inTitle=true;   /* 曲はタイトル画面だけ。ゲーム中と結果画面は効果音のみ */
 function syncBgm(){
